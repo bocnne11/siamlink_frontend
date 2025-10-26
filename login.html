@@ -11,9 +11,9 @@
         <nav class="navbar">
             <a href="index.html" class="brand-name"><span class="siam-link-flag">SiamLink</span> Intelligence</a>
             <ul class="nav-links">
-                <li><a href="login.html">Login</a></li>
-                <li><a href="#">Sign Up</a></li>
-                <li><a href="admin.html">Admin</a></li>
+                <li><a href="#" id="show-login">Login</a></li>
+                <li><a href="#" id="show-signup">Sign Up</a></li>
+
                 <li><a href="#">Logout</a></li>
             </ul>
         </nav>
@@ -28,10 +28,175 @@
                 <button type="submit" class="role-button">Login</button>
             </form>
         </div>
+
+        <div class="signup-container" style="display: none;">
+            <h2>Sign Up for SiamLink</h2>
+            <form class="signup-form">
+                <input type="text" id="signup-username" placeholder="Username" class="text-input" required>
+                <input type="email" id="signup-email" placeholder="Email" class="text-input" required>
+                <input type="password" id="signup-password" placeholder="Password" class="text-input" required>
+                <input type="password" id="signup-confirm-password" placeholder="Confirm Password" class="text-input" required>
+                <button type="submit" class="role-button">Sign Up</button>
+            </form>
+        </div>
     </main>
 
     <footer class="site-footer">
         <p>&copy; 2025 SiamLink. All rights reserved.</p>
     </footer>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginContainer = document.querySelector('.login-container');
+            const signupContainer = document.querySelector('.signup-container');
+            const showLoginLink = document.getElementById('show-login');
+            const showSignupLink = document.getElementById('show-signup');
+
+            // Login form fields
+            const loginUsername = document.getElementById('username');
+            const loginPassword = document.getElementById('password');
+            const loginForm = document.querySelector('.login-form');
+
+            // Signup form fields
+            const signupUsername = document.getElementById('signup-username');
+            const signupEmail = document.getElementById('signup-email');
+            const signupPassword = document.getElementById('signup-password');
+            const signupConfirmPassword = document.getElementById('signup-confirm-password');
+            const signupForm = document.querySelector('.signup-form');
+
+            // Load saved signup data from localStorage
+            const loadSignupData = () => {
+                const savedData = localStorage.getItem('siamlink_signup_data');
+                if (savedData) {
+                    const data = JSON.parse(savedData);
+                    if (signupUsername) signupUsername.value = data.username || '';
+                    if (signupEmail) signupEmail.value = data.email || '';
+                    if (signupPassword) signupPassword.value = data.password || '';
+                    if (signupConfirmPassword) signupConfirmPassword.value = data.confirmPassword || '';
+                }
+            };
+
+            // Save signup data to localStorage
+            const saveSignupData = () => {
+                const data = {
+                    username: signupUsername.value,
+                    email: signupEmail.value,
+                    password: signupPassword.value,
+                    confirmPassword: signupConfirmPassword.value
+                };
+                localStorage.setItem('siamlink_signup_data', JSON.stringify(data));
+            };
+
+            // Add input event listeners to save data as user types
+            [signupUsername, signupEmail, signupPassword, signupConfirmPassword].forEach(field => {
+                if (field) {
+                    field.addEventListener('input', saveSignupData);
+                }
+            });
+
+            // Clear saved data on form submission
+            signupForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                // Validate all fields are filled
+                if (!signupUsername.value.trim()) {
+                    alert('Please enter a username');
+                    return;
+                }
+                if (!signupEmail.value.trim()) {
+                    alert('Please enter an email address');
+                    return;
+                }
+                if (!signupPassword.value.trim()) {
+                    alert('Please enter a password');
+                    return;
+                }
+                if (!signupConfirmPassword.value.trim()) {
+                    alert('Please confirm your password');
+                    return;
+                }
+
+                // Check if passwords match
+                if (signupPassword.value !== signupConfirmPassword.value) {
+                    alert('Passwords do not match. Please try again.');
+                    return;
+                }
+
+                // Store user credentials in localStorage
+                const userCredentials = {
+                    username: signupUsername.value.trim(),
+                    password: signupPassword.value.trim(),
+                    email: signupEmail.value.trim()
+                };
+                localStorage.setItem('siamlink_user_credentials', JSON.stringify(userCredentials));
+
+                // Clear the saved form data after successful submission
+                localStorage.removeItem('siamlink_signup_data');
+                alert('Sign up successful! Please log in.');
+                // Reset form
+                signupForm.reset();
+                // Redirect to login page
+                window.location.href = 'login.html';
+            });
+
+            // Login form submission
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                // Validate all fields are filled
+                if (!loginUsername.value.trim()) {
+                    alert('Please enter your username');
+                    return;
+                }
+                if (!loginPassword.value.trim()) {
+                    alert('Please enter your password');
+                    return;
+                }
+
+                // Get stored credentials
+                const storedCredentials = localStorage.getItem('siamlink_user_credentials');
+
+                if (!storedCredentials) {
+                    alert('No account found. Please sign up first.');
+                    return;
+                }
+
+                const credentials = JSON.parse(storedCredentials);
+
+                // Validate credentials
+                if (loginUsername.value.trim() === credentials.username &&
+                    loginPassword.value.trim() === credentials.password) {
+                    // Login successful
+                    alert('Login successful!');
+                    // Store logged in status
+                    localStorage.setItem('siamlink_logged_in', 'true');
+                    // Redirect to chat page
+                    window.location.href = 'index.html';
+                } else {
+                    alert('Invalid username or password. Please try again.');
+                }
+            });
+
+            // Load saved data on page load
+            loadSignupData();
+
+            // Check URL hash on page load
+            if (window.location.hash === '#signup') {
+                loginContainer.style.display = 'none';
+                signupContainer.style.display = 'block';
+            }
+
+            showSignupLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                loginContainer.style.display = 'none';
+                signupContainer.style.display = 'block';
+            });
+
+            showLoginLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                signupContainer.style.display = 'none';
+                loginContainer.style.display = 'block';
+            });
+        });
+    </script>
 </body>
 </html>

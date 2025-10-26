@@ -24,9 +24,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const storedHistory = localStorage.getItem('asiOneChatHistory');
         if (storedHistory) {
             chatHistory = JSON.parse(storedHistory);
+            // Migrate old 'ai' roles to 'assistant' for API compatibility
+            Object.keys(chatHistory).forEach(chatId => {
+                chatHistory[chatId].forEach(msg => {
+                    if (msg.role === 'ai') {
+                        msg.role = 'assistant';
+                    }
+                });
+            });
+            saveChatHistory(); // Save the migrated data
         } else {
             chatHistory = {};
-        } 
+        }
         renderHistoryList();
         // If there's no current chat and history exists, load the latest one
         if (!currentChatId && Object.keys(chatHistory).length > 0) {
@@ -66,18 +75,19 @@ document.addEventListener('DOMContentLoaded', () => {
             if (chat.length > 0 || chatId === currentChatId) {
                 const firstUserMessage = chat.find(msg => msg.role === 'user');
                 const title = firstUserMessage ? firstUserMessage.content.substring(0, 30) + (firstUserMessage.content.length > 30 ? '...' : '') : `New Chat (${chatId.substring(0, 4)})`;
-                
+
                 const historyItem = document.createElement('div');
                 historyItem.classList.add('history-item');
                 historyItem.dataset.chatId = chatId;
 
+                // Make the entire history item clickable
+                historyItem.addEventListener('click', () => {
+                    loadChat(chatId);
+                });
+
                 const chatTitle = document.createElement('span');
                 chatTitle.textContent = title;
                 chatTitle.classList.add('chat-title');
-                chatTitle.addEventListener('click', (event) => {
-                    event.stopPropagation(); // Prevent delete button click from triggering loadChat
-                    loadChat(chatId);
-                });
                 historyItem.appendChild(chatTitle);
 
                 const deleteButton = document.createElement('span');
@@ -89,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     deleteChat(chatId);
                 });
                 historyItem.appendChild(deleteButton);
-                
+
                 if (chatId === currentChatId) {
                     historyItem.classList.add('active');
                 }
@@ -128,7 +138,11 @@ document.addEventListener('DOMContentLoaded', () => {
         currentChatId = chatId;
         chatMessages.innerHTML = ''; // Clear current messages
         const chat = chatHistory[chatId];
-        chat.forEach(msg => displayMessage(msg.content, msg.role));
+        chat.forEach(msg => {
+            // Display 'assistant' role as 'ai' for styling purposes
+            const displayRole = msg.role === 'assistant' ? 'ai' : msg.role;
+            displayMessage(msg.content, displayRole);
+        });
 
         const newActive = document.querySelector(`.history-item[data-chat-id="${currentChatId}"]`);
         if (newActive) newActive.classList.add('active');
@@ -159,6 +173,33 @@ document.addEventListener('DOMContentLoaded', () => {
         chatMessages.scrollTop = chatMessages.scrollHeight; // Auto-scroll
     };
 
+    // Displays a thinking bubble while AI is processing
+    const showThinkingBubble = () => {
+        const thinkingBubble = document.createElement('div');
+        thinkingBubble.classList.add('thinking-bubble');
+        thinkingBubble.id = 'thinking-bubble';
+
+        const messageContent = document.createElement('div');
+        messageContent.classList.add('message-content');
+
+        const thinkingDots = document.createElement('div');
+        thinkingDots.classList.add('thinking-dots');
+        thinkingDots.innerHTML = '<span></span><span></span><span></span>';
+
+        messageContent.appendChild(thinkingDots);
+        thinkingBubble.appendChild(messageContent);
+        chatMessages.appendChild(thinkingBubble);
+        chatMessages.scrollTop = chatMessages.scrollHeight; // Auto-scroll
+    };
+
+    // Removes the thinking bubble
+    const hideThinkingBubble = () => {
+        const thinkingBubble = document.getElementById('thinking-bubble');
+        if (thinkingBubble) {
+            thinkingBubble.remove();
+        }
+    };
+
     // Sends the user's message to the ASI:One API
     const sendMessage = async () => {
         const userInput = chatInput.value.trim();
@@ -172,9 +213,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         chatInput.value = '';
 
+        // Show thinking bubble while waiting for API response
+        showThinkingBubble();
+
         try {
             const messagesForApi = chatHistory[currentChatId].map(msg => ({ role: msg.role, content: msg.content }));
-            
+
             const response = await fetch('https://api.asi1.ai/v1/chat/completions', {
                 method: 'POST',
                 headers: {
@@ -195,14 +239,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const data = await response.json();
             const aiMessageContent = data.choices[0].message.content;
+
+            // Hide thinking bubble before showing the response
+            hideThinkingBubble();
             displayMessage(aiMessageContent, 'ai');
 
-            chatHistory[currentChatId].push({ role: 'ai', content: aiMessageContent, timestamp: Date.now() });
+            chatHistory[currentChatId].push({ role: 'assistant', content: aiMessageContent, timestamp: Date.now() });
             saveChatHistory();
             renderHistoryList();
 
         } catch (error) {
             console.error('Error sending message to ASI:One API:', error);
+            // Hide thinking bubble on error
+            hideThinkingBubble();
             displayMessage(`Error: Could not get a response from AI. ${error.message}`, 'ai');
             // Optionally, remove the last user message if the AI response failed
             chatHistory[currentChatId].pop();
